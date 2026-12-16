@@ -5,8 +5,9 @@ tests and reproducible benchmarks.
 
 ## Current status
 
-Core library with a single-instrument order book, in-memory event replay,
-CSV replay from the CLI, automated correctness tests, and a replay benchmark.
+Core library with a single-instrument order book, price-level depth snapshots,
+in-memory event replay, CSV replay from the CLI, automated correctness tests,
+and a replay benchmark.
 
 ## Build and test on Linux / WSL
 
@@ -31,7 +32,7 @@ MarketReplay 0.1.0 ready
 ```
 
 The test suite covers the order model, order book, event replay, CSV parsing,
-and a CLI smoke test.
+CLI output and benchmark correctness.
 
 ## Build without tests
 
@@ -98,6 +99,20 @@ execution events. It does not perform matching or calculate trades or P&L.
 - These queries return prices only; they do not select orders or execute trades.
 - Locked books (best bid equals best ask) and crossed books
   (best bid exceeds best ask) remain permitted.
+
+## Order book depth
+
+`book.depth(max_levels)` returns a `BookDepth` snapshot with up to
+`max_levels` distinct prices **per side**. Bids run from highest to lowest
+and asks from lowest to highest. Each `PriceLevel` contains the scaled
+`price`, the sum of remaining quantities (`total_quantity`, uint64) and
+the number of active orders (`order_count`) at that price on that side.
+
+An empty side has an empty vector. `depth(0)` returns two empty vectors.
+The snapshot owns its data, so later changes to the book leave it unchanged.
+For a positive limit k and n active orders, the query scans the book once
+in O(n log(k + 1)) time and uses O(min(n, k)) extra space. Replay maintains
+no additional index for this query.
 
 ## In-memory order event replay
 
@@ -194,11 +209,42 @@ Exit status is 0 for successful replay, including state-dependent rejections,
 or for the existing no-argument startup message. Invalid arguments, file-open
 failures and CSV errors return 1 and print an error to stderr with no summary
 on stdout. CSV errors include the 1-based physical line number and reason.
-Usage is exactly `marketreplay replay <csv-path>`.
+The command accepts `marketreplay replay <csv-path> [--depth <levels>]`.
 
 CTest invokes the actual CLI to check summaries, exit codes and separate output
 streams for valid, malformed, missing, empty and header-only files, argument
 errors, one-sided books and removal of every order. These tests require no Python.
+
+### Show the best price levels after replay
+
+Append `--depth` and a positive integer to the CSV path. For example, to see
+the two best prices on each side, run the following from the repository root.
+
+```bash
+./cmake-build-debug/marketreplay replay tests/fixtures/depth.csv --depth 2
+```
+
+On Windows with Visual Studio, use the Debug executable.
+
+```powershell
+.\build\Debug\marketreplay.exe replay tests/fixtures/depth.csv --depth 2
+```
+
+The command appends these rows to the usual summary.
+
+```text
+Bids (price, quantity, orders):
+  1020000, 32, 2
+  1000000, 50, 1
+Asks (price, quantity, orders):
+  1040000, 23, 2
+  1050000, 20, 1
+```
+
+At the best bid, order 3 has 20 units left after a cancellation and order 4
+has 12, giving 32 units across two orders. A missing side displays `N/A`.
+The CLI rejects zero, signs, fractions and values outside the `size_t` range.
+Omit `--depth` for the summary alone.
 
 ## In-memory replay benchmark
 

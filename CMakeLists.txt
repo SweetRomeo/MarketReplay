@@ -66,6 +66,7 @@ if(BUILD_TESTING)
             tests/version_test.cpp
             tests/order_test.cpp
             tests/order_book_test.cpp
+            tests/order_book_depth_test.cpp
             tests/order_event_test.cpp
             tests/order_event_csv_test.cpp
     )
@@ -95,7 +96,12 @@ if(BUILD_TESTING)
     set_tests_properties(marketreplay_cli_smoke PROPERTIES
             PASS_REGULAR_EXPRESSION "MarketReplay 0\\.1\\.0 ready"
     )
-    foreach(case IN ITEMS sample invalid_args missing_argument extra_argument missing_file malformed header_only empty_file buy_only removed_all)
+    foreach(case IN ITEMS
+            sample invalid_args missing_argument extra_argument missing_file malformed
+            header_only empty_file buy_only removed_all
+            depth depth_one_sided depth_empty missing_depth unknown_option
+            invalid_depth_0 invalid_depth_-1 invalid_depth_+2 invalid_depth_1.5
+            invalid_depth_2x invalid_depth_18446744073709551616)
         add_test(NAME marketreplay_cli_${case}
             COMMAND "${CMAKE_COMMAND}"
                 "-DPROGRAM=$<TARGET_FILE:marketreplay>"

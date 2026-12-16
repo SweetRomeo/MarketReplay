@@ -3,42 +3,14 @@
 //
 
 #include "marketreplay/order_event_csv.hpp"
+#include "parse_positive_integer.hpp"
 
-#include <charconv>
 #include <string>
-#include <system_error>
 #include <vector>
 
 namespace marketreplay {
 
     namespace {
-
-        template <typename T>
-        bool parse_positive_integer(const std::string& text, T& value)
-        {
-            if (text.empty()) {
-                return false;
-            }
-
-            // Reject signs and characters other than decimal digits.
-            if (text.find_first_not_of("0123456789")
-                != std::string::npos) {
-                return false;
-            }
-
-            T parsed{};
-            const auto* begin = text.data();
-            const auto* end = begin + text.size();
-
-            const auto [ptr, ec] = std::from_chars(begin, end, parsed);
-
-            if (ec != std::errc{} || ptr != end || parsed == 0) {
-                return false;
-            }
-
-            value = parsed;
-            return true;
-        }
 
         std::string trim_ascii(const std::string& value)
         {
@@ -79,6 +51,8 @@ namespace marketreplay {
 
     CsvParseResult parse_order_events_csv(std::istream& input)
     {
+        using detail::parse_positive_integer;
+
         std::string line;
 
         if (!std::getline(input, line)) {

@@ -3,10 +3,10 @@
 #include "marketreplay/order.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <unordered_map>
-
-
+#include <vector>
 
 namespace marketreplay
 {
@@ -31,6 +31,21 @@ namespace marketreplay
         DuplicateId
     };
 
+    struct PriceLevel
+    {
+        Price price{};
+        std::uint64_t total_quantity{};
+        std::size_t order_count{};
+
+        bool operator==(const PriceLevel&) const = default;
+    };
+
+    struct BookDepth
+    {
+        std::vector<PriceLevel> bids;
+        std::vector<PriceLevel> asks;
+    };
+
     class OrderBook
     {
     public:
@@ -49,6 +64,9 @@ namespace marketreplay
         [[nodiscard]] std::optional<Price> best_bid() const;
 
         [[nodiscard]] std::optional<Price> best_ask() const;
+
+        // Up to max_levels distinct prices per side, best price first.
+        [[nodiscard]] BookDepth depth(std::size_t max_levels) const;
 
     private:
         std::unordered_map<OrderId, Order> orders_;

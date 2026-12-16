@@ -3,6 +3,10 @@
 //
 #include "marketreplay/order_book.hpp"
 
+#include <functional>
+#include <iterator>
+#include <map>
+
 namespace marketreplay
 {
     AddResult OrderBook::add(const Order& order)
@@ -104,5 +108,65 @@ namespace marketreplay
         }
 
         return best;
+    }
+
+    BookDepth OrderBook::depth(std::size_t max_levels) const
+    {
+        if (max_levels == 0)
+        {
+            return {};
+        }
+
+        struct Totals
+        {
+            std::uint64_t quantity{};
+            std::size_t orders{};
+        };
+        std::map<Price, Totals, std::greater<Price>> bids;
+        std::map<Price, Totals> asks;
+
+        const auto accumulate = [max_levels](auto& levels, const Order& order)
+        {
+            // The worst retained price can only improve as more orders are seen.
+            if (levels.size() == max_levels &&
+                levels.key_comp()(levels.rbegin()->first, order.price))
+            {
+                return;
+            }
+
+            auto& totals = levels[order.price];
+            totals.quantity += order.quantity;
+            ++totals.orders;
+
+            if (levels.size() > max_levels)
+            {
+                levels.erase(std::prev(levels.end()));
+            }
+        };
+
+        for (const auto& [id, order] : orders_)
+        {
+            if (order.side == Side::Buy)
+            {
+                accumulate(bids, order);
+            }
+            else
+            {
+                accumulate(asks, order);
+            }
+        }
+
+        const auto snapshot = [](const auto& levels)
+        {
+            std::vector<PriceLevel> result;
+            result.reserve(levels.size());
+            for (const auto& [price, totals] : levels)
+            {
+                result.push_back({price, totals.quantity, totals.orders});
+            }
+            return result;
+        };
+
+        return {snapshot(bids), snapshot(asks)};
     }
 }
